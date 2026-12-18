@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -51,6 +52,19 @@ def dump(data) -> str:
     return yaml.dump(data, Dumper=Dumper, sort_keys=False, allow_unicode=True, width=100)
 
 
+class Loader(yaml.SafeLoader):
+    """YAML 1.2 core rules, as the form editor writes them: 2026-05-14 stays text (not a date) and
+    only true/false are booleans (yes, no, on, off stay text)."""
+
+
+Loader.yaml_implicit_resolvers = {
+    first: [(tag, rx) for tag, rx in resolvers
+            if tag not in ("tag:yaml.org,2002:timestamp", "tag:yaml.org,2002:bool")]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
+                             list("tTfF"))
+
+
 def clean(v):
     """Drop empty values: the form editor writes empty strings, lists and objects for unused inputs."""
     if isinstance(v, dict):
@@ -67,7 +81,7 @@ def load_dir(folder: Path, schema_file: str, errors: list[str]) -> dict[str, dic
     for path in sorted(folder.glob("*.yaml")):
         rel = path.relative_to(ROOT)
         try:
-            data = clean(yaml.safe_load(path.read_text()) or {})
+            data = clean(yaml.load(path.read_text(), Loader=Loader) or {})
         except yaml.YAMLError as e:
             errors.append(f"{rel}: not valid YAML: {e}")
             continue
