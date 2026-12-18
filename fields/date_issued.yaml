@@ -42,8 +42,8 @@ standards:
   oai_cerif_openaire:
     physicalName: cerif:PublicationDate
     physicalType: xpath
-    obligation: null
-    cardinality: null
+    obligation: mandatory-if-applicable
+    cardinality: "1"
     definition: https://openaire-guidelines-for-cris-managers.readthedocs.io/en/v1.2.0/cerif_xml_publication_entity.html
     notes: Obligation and cardinality to be checked against the CRIS guidelines.
     examples:
