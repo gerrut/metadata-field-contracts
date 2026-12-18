@@ -31,7 +31,11 @@ from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parent.parent
 FIELDS, STANDARDS, SCHEMA = ROOT / "fields", ROOT / "standards", ROOT / "schema"
+VOCABULARIES = ROOT / "vocabularies"
+TYPE_FIELD, TYPE_VOCAB = "publication_type", "publication_types"   # what obligationByType refers to
+VOCABS: dict[str, dict] = {}                                       # vocabularies/*.yaml, filled by load()
 CONTRACTS, DOCS = ROOT / "contracts", ROOT / "build" / "docs"
+SEVERITY = {"mandatory": "error", "mandatory-if-applicable": "warning", "recommended": "warning"}
 OBLIGATION_LABEL = {"mandatory": "Mandatory", "mandatory-if-applicable": "Mandatory if applicable",
                     "recommended": "Recommended", "optional": "Optional"}
 
@@ -97,15 +101,75 @@ def load_dir(folder: Path, schema_file: str, errors: list[str]) -> dict[str, dic
 def load(errors: list[str]):
     standards = load_dir(STANDARDS, "standard.schema.json", errors)
     fields = load_dir(FIELDS, "field.schema.json", errors)
+    VOCABS.clear()
+    VOCABS.update(load_dir(VOCABULARIES, "vocabulary.schema.json", errors))
+    if errors:
+        return standards, fields
     contract_ids = [s.get("contractId") for s in standards.values()]
     for cid in {c for c in contract_ids if contract_ids.count(c) > 1}:
         errors.append(f"standards: contractId {cid!r} is used more than once")
+    for vid, v in VOCABS.items():
+        ids = [t["id"] for t in v["terms"]]
+        for dup in {i for i in ids if ids.count(i) > 1}:
+            errors.append(f"vocabularies/{vid}.yaml: term {dup!r} is listed more than once")
+        for t in v["terms"]:
+            for sid in t.get("values", {}):
+                if sid not in standards:
+                    errors.append(f"vocabularies/{vid}.yaml: {t['id']}/values/{sid}: unknown standard")
+    types = set(type_ids())
+    uses_types = False
     for fid, f in fields.items():
+        rel = f"fields/{fid}.yaml"
+        if f.get("vocabulary") and f["vocabulary"] not in VOCABS:
+            errors.append(f"{rel}: vocabulary: no list {f['vocabulary']!r} in vocabularies/ (known: {', '.join(VOCABS)})")
+        blocks = [("", f)] + [(f"standards/{sid}/", loc) for sid, loc in f.get("standards", {}).items()]
+        for where, block in blocks:
+            seen = set()
+            for i, rule in enumerate(block.get("obligationByType", [])):
+                uses_types = True
+                for t in rule["types"]:
+                    if t not in types:
+                        errors.append(f"{rel}: {where}obligationByType/{i}: unknown publication type {t!r} "
+                                      f"(see vocabularies/{TYPE_VOCAB}.yaml)")
+                    if t in seen:
+                        errors.append(f"{rel}: {where}obligationByType/{i}: {t!r} is in more than one exception")
+                    seen.add(t)
         for sid in f.get("standards", {}):
             if sid not in standards:
-                errors.append(f"fields/{fid}.yaml: standards/{sid}: unknown standard "
-                              f"(known: {', '.join(standards)})")
+                errors.append(f"{rel}: standards/{sid}: unknown standard (known: {', '.join(standards)})")
+    if uses_types and TYPE_FIELD not in fields:
+        errors.append(f"fields: obligationByType needs the field {TYPE_FIELD!r}, which says where the type is")
     return standards, fields
+
+
+def type_ids() -> list[str]:
+    return [t["id"] for t in VOCABS.get(TYPE_VOCAB, {}).get("terms", [])]
+
+
+def type_values(sid: str, types=None) -> list[str]:
+    """Source values in standard sid that stand for the given publication types (default: all)."""
+    return [v for t in VOCABS.get(TYPE_VOCAB, {}).get("terms", [])
+            if types is None or t["id"] in types for v in t.get("values", {}).get(sid, [])]
+
+
+def types_in(sid: str) -> list[str]:
+    """Publication types that can occur in standard sid (they have a value there)."""
+    return [t["id"] for t in VOCABS.get(TYPE_VOCAB, {}).get("terms", []) if t.get("values", {}).get(sid)]
+
+
+def obligation_rules(field: dict, sid: str | None = None) -> tuple[str, list]:
+    """Default obligation and exceptions per type; a standard's own values replace the general ones."""
+    loc = field.get("standards", {}).get(sid) or {} if sid else {}
+    return (loc.get("obligation", field["obligation"]),
+            loc.get("obligationByType", field.get("obligationByType", [])))
+
+
+def obligation_per_type(field: dict, sid: str | None = None) -> dict[str, str]:
+    default, by_type = obligation_rules(field, sid)
+    out = {t: default for t in type_ids()}
+    for rule in by_type:
+        out.update({t: rule["obligation"] for t in rule["types"]})
+    return out
 
 
 # ------------------------------------------------------------------ contracts
@@ -114,19 +178,86 @@ def location(field: dict, sid: str) -> dict | None:
     loc = field.get("standards", {}).get(sid)
     if not loc or field["status"] == "deprecated":
         return None
+    default, by_type = obligation_rules(field, sid)
     return {
         **loc,
-        "obligation": loc.get("obligation", field["obligation"]),
+        "obligation": default,
+        "obligationByType": by_type,
         "cardinality": loc.get("cardinality", field.get("cardinality", "0..1")),
         "examples": loc.get("examples") or field.get("examples") or [],
     }
+
+
+def xpath_literal(s: str) -> str:
+    return f"'{s}'" if "'" not in s else f'"{s}"'
+
+
+def type_rules(field: dict, loc: dict, sid: str, type_path: str | None, errors: list[str]) -> tuple[bool, list, dict]:
+    """required, quality rules and the exceptions per type, for a field in standard sid.
+
+    required is true only when the field is mandatory for every publication type that can occur in
+    the standard. Each other obligation that is not optional becomes an executable XPath rule:
+    'if the type is one of these, the field must have a value'."""
+    if not loc["obligationByType"]:
+        return loc["obligation"] == "mandatory", [], {}
+    present = types_in(sid)
+    per_type = {t: o for t, o in obligation_per_type(field, sid).items() if t in present}
+    exceptions = {t: o for t, o in per_type.items() if o != loc["obligation"]}
+    if not type_path:
+        errors.append(f"fields/{field['id']}.yaml: obligation per publication type, but {TYPE_FIELD} has no "
+                      f"location in {sid}")
+        return False, [], exceptions
+    if per_type and all(o == "mandatory" for o in per_type.values()):
+        return True, [], exceptions
+    rules = []
+    for obligation, severity in SEVERITY.items():
+        group = [t for t, o in per_type.items() if o == obligation]
+        if not group:
+            continue
+        values = type_values(sid, group)
+        is_type = " or ".join(f"normalize-space(.) = {xpath_literal(v)}" for v in values)
+        label = OBLIGATION_LABEL[obligation]
+        notes = [r["note"] for r in loc["obligationByType"] if r.get("note") and set(r["types"]) & set(group)]
+        rules.append({
+            "name": f"{field['id']}_{obligation.replace('-', '_')}_by_type",
+            "description": f"{label} when the publication type is {', '.join(group)}." + "".join(f" {n}" for n in notes),
+            "dimension": "completeness",
+            "severity": severity,
+            "type": "custom",
+            "engine": "xpath",
+            "implementation": f"not(({type_path})[{is_type}]) or boolean(({loc['physicalName']})[normalize-space(.)])",
+            "customProperties": [
+                cp("obligation", obligation),
+                cp("appliesTo", {"field": TYPE_FIELD, "types": group},
+                   f"General publication types (vocabularies/{TYPE_VOCAB}.yaml)."),
+            ],
+        })
+    return False, rules, exceptions
+
+
+def vocabulary_rule(field: dict, loc: dict, sid: str) -> list:
+    vocab = VOCABS[field["vocabulary"]]
+    values = [v for t in vocab["terms"] for v in t.get("values", {}).get(sid, [])]
+    if not values:
+        return []
+    return [{
+        "name": f"{field['id']}_valid_values",
+        "description": f"Every value is one of the {vocab['name'].lower()} (vocabularies/{field['vocabulary']}.yaml) "
+                       f"as written in this standard.",
+        "dimension": "conformity",
+        "severity": "error",
+        "type": "library",
+        "metric": "invalidValues",
+        "arguments": {"validValues": values},
+        "mustBe": 0,
+    }]
 
 
 def cp(prop: str, value, description: str | None = None) -> dict:
     return {"property": prop, "value": value, **({"description": description} if description else {})}
 
 
-def odcs_property(field: dict, loc: dict, std: dict) -> dict:
+def odcs_property(field: dict, loc: dict, std: dict, type_path: str | None, errors: list[str]) -> dict:
     value_type = {"logicalType": field["logicalType"]}
     if field.get("logicalTypeOptions"):
         value_type["logicalTypeOptions"] = field["logicalTypeOptions"]
@@ -136,7 +267,10 @@ def odcs_property(field: dict, loc: dict, std: dict) -> dict:
     prop.update({"logicalType": "array", "items": value_type} if repeats else value_type)
     prop["physicalName"] = loc["physicalName"]
     prop["physicalType"] = loc["physicalType"]
-    prop["required"] = loc["obligation"] == "mandatory"
+    required, quality, exceptions = type_rules(field, loc, std["id"], type_path, errors)
+    if field.get("vocabulary"):
+        quality = vocabulary_rule(field, loc, std["id"]) + quality
+    prop["required"] = required
     if field.get("unique"):
         prop["unique"] = True
     if loc.get("transform"):
@@ -154,16 +288,27 @@ def odcs_property(field: dict, loc: dict, std: dict) -> dict:
                      "description": f"The element in the specification of {std['name']}."})
     if defs:
         prop["authoritativeDefinitions"] = defs
-    custom = [cp("obligation", loc["obligation"]), cp("cardinality", loc["cardinality"]),
-              cp("reviewStatus", field["status"], "Review status of the field template.")]
+    if quality:
+        prop["quality"] = quality
+    custom = [cp("obligation", loc["obligation"], "For all publication types, except those in obligationByType."
+                 if exceptions else None)]
+    if exceptions:
+        custom.append(cp("obligationByType", exceptions, "Obligation per publication type, where it differs."))
+    if field.get("vocabulary"):
+        custom.append(cp("vocabulary", field["vocabulary"], "Values come from this list in vocabularies/."))
+    custom += [cp("cardinality", loc["cardinality"]),
+               cp("reviewStatus", field["status"], "Review status of the field template.")]
     if loc.get("notes"):
         custom.append(cp("notes", loc["notes"]))
     prop["customProperties"] = custom
     return prop
 
 
-def build_contract(std: dict, fields: dict) -> dict:
-    props = [odcs_property(f, loc, std) for f in fields.values() if (loc := location(f, std["id"]))]
+def build_contract(std: dict, fields: dict, errors: list[str] | None = None) -> dict:
+    errors = [] if errors is None else errors
+    type_loc = location(fields[TYPE_FIELD], std["id"]) if TYPE_FIELD in fields else None
+    type_path = type_loc["physicalName"] if type_loc else None
+    props = [odcs_property(f, loc, std, type_path, errors) for f in fields.values() if (loc := location(f, std["id"]))]
     description = {
         "purpose": f"Describes {std['name']} records: where each general field is found and what it must contain."
                    + (f" {std['description']}" if std.get("description") else ""),
@@ -211,7 +356,7 @@ def contract_text(std: dict, fields: dict) -> str:
 def check_contracts(standards: dict, fields: dict, errors: list[str]):
     validator = Draft202012Validator(json.loads((SCHEMA / "odcs-json-schema-v3.1.0.json").read_text()))
     for std in standards.values():
-        for err in validator.iter_errors(build_contract(std, fields)):
+        for err in validator.iter_errors(build_contract(std, fields, errors)):
             where = "/".join(str(p) for p in err.path) or "(top)"
             errors.append(f"contract {std['contractId']}: {where}: {err.message}")
 
@@ -253,6 +398,55 @@ def code(s) -> str:
     return f"<code>{esc(s)}</code>"
 
 
+def exceptions_text(by_type: list) -> str:
+    return "; ".join(f"{OBLIGATION_LABEL[r['obligation']]} for {', '.join(r['types'])}" for r in by_type)
+
+
+def obligation_html(default: str, by_type: list) -> str:
+    out = esc(OBLIGATION_LABEL[default])
+    if by_type:
+        out += "<br><small>except: " + esc(exceptions_text(by_type)) + "</small>"
+    return out
+
+
+def type_matrix(f: dict, standards: dict) -> list[str]:
+    """Obligation per publication type (rows) and standard (columns)."""
+    sids = [sid for sid in standards if location(f, sid)]
+    out = ["## Obligation per publication type\n",
+           '<div class="compare" markdown="0"><table class="matrix"><thead><tr><th>Publication type</th>'
+           + "".join(f"<th>{esc(standards[sid]['name'])}</th>" for sid in sids) + "</tr></thead><tbody>"]
+    per = {sid: obligation_per_type(f, sid) for sid in sids}
+    names = {t["id"]: t["name"] for t in VOCABS[TYPE_VOCAB]["terms"]}
+    for tid in type_ids():
+        row = f'<tr><th>{esc(names[tid])} <code>{esc(tid)}</code></th>'
+        for sid in sids:
+            if tid not in types_in(sid):
+                row += '<td class="absent">type not in this standard</td>'
+            else:
+                o = per[sid][tid]
+                row += f'<td class="ob-{o}">{esc(OBLIGATION_LABEL[o])}</td>'
+        out.append(row + "</tr>")
+    out.append("</tbody></table></div>\n")
+    return out
+
+
+def vocabulary_table(vid: str, standards: dict, heading: str = "##") -> list[str]:
+    v = VOCABS[vid]
+    out = [f"{heading} {v['name']}\n", f"{v.get('description', '')}\n",
+           '<div class="compare" markdown="0"><table><thead><tr><th>General value</th>'
+           + "".join(f"<th>{esc(st['name'])}</th>" for st in standards.values()) + "</tr></thead><tbody>"]
+    for term in v["terms"]:
+        name = (f'<a href="{esc(term["definition"])}">{esc(term["name"])}</a>' if term.get("definition")
+                else esc(term["name"]))
+        row = f"<tr><th>{name}<br><code>{esc(term['id'])}</code></th>"
+        for sid in standards:
+            vals = term.get("values", {}).get(sid)
+            row += ("<td>" + "<br>".join(code(x) for x in vals) + "</td>") if vals else '<td class="absent">–</td>'
+        out.append(row + "</tr>")
+    out.append("</tbody></table></div>\n")
+    return out
+
+
 def field_page(f: dict, standards: dict, s: dict) -> str:
     L = links(f["id"], s)
     out = [f"# {f['name']}\n",
@@ -268,9 +462,11 @@ def field_page(f: dict, standards: dict, s: dict) -> str:
     opts = f.get("logicalTypeOptions") or {}
     rows = [("Logical type", code(f["logicalType"])),
             ("Type options", "<br>".join(f"{esc(k)}: {code(v)}" for k, v in opts.items()) or "–"),
-            ("Obligation", esc(OBLIGATION_LABEL[f["obligation"]])),
+            ("Obligation", obligation_html(f["obligation"], f.get("obligationByType", []))),
             ("Cardinality", code(f.get("cardinality", "0..1"))),
             ("Unique", "yes" if f.get("unique") else "no"),
+            ("Vocabulary", f'<a href="../../vocabularies/{esc(f["vocabulary"])}/">{esc(VOCABS[f["vocabulary"]]["name"])}</a>'
+             if f.get("vocabulary") else "–"),
             ("Tags", esc(", ".join(f.get("tags", []))) or "–"),
             ("Definition", f'<a href="{esc(f["definition"])}">{esc(f["definition"])}</a>' if f.get("definition") else "–")]
     out += [f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows]
@@ -287,6 +483,11 @@ def field_page(f: dict, standards: dict, s: dict) -> str:
         loc = locs[sid]
         if not loc:
             return '<td class="absent">not in this standard</td>'
+        if key == "obligationByType":
+            own = loc.get(key)
+            val = own if own is not None else f.get(key, [])
+            text = esc(exceptions_text(val)) if val else "none"
+            return f'<td class="{"override" if own is not None and own != f.get(key, []) else "inherited"}">{text}</td>'
         if key in ("obligation", "cardinality"):
             own = loc.get(key)
             val = own or f.get(key, "0..1")
@@ -296,12 +497,17 @@ def field_page(f: dict, standards: dict, s: dict) -> str:
         return f"<td>{fmt(v) if v else '–'}</td>"
 
     for label, key, fmt in [("Location", "physicalName", code), ("Location type", "physicalType", code),
-                            ("Obligation", "obligation", esc), ("Cardinality", "cardinality", esc),
+                            ("Obligation", "obligation", esc), ("Exceptions per publication type", "obligationByType", esc),
+                            ("Cardinality", "cardinality", esc),
                             ("Transform", "transform", esc), ("Notes", "notes", esc),
                             ("Specification", "definition", lambda u: f'<a href="{esc(u)}">link</a>')]:
         out.append(f"<tr><th>{label}</th>" + "".join(cell(sid, key, fmt) for sid in sids) + "</tr>")
     out.append("</tbody></table></div>\n")
     out.append('<p class="legend">Highlighted: differs from the general definition.</p>\n')
+    if any(obligation_rules(f, sid)[1] for sid in sids if locs[sid]) and TYPE_VOCAB in VOCABS:
+        out += type_matrix(f, standards)
+    if f.get("vocabulary"):
+        out += vocabulary_table(f["vocabulary"], standards)
 
     out.append("## Examples\n")
     if f.get("examples"):
@@ -333,7 +539,8 @@ def standard_page(std: dict, fields: dict, s: dict) -> str:
         loc = location(f, std["id"])
         if loc:
             out.append(f"| [{f['name']}](../fields/{f['id']}.md) | `{loc['physicalName'].replace('|', '&#124;')}` | "
-                       f"{OBLIGATION_LABEL[loc['obligation']]} | {loc['cardinality']} | {status_badge(f['status'])} |")
+                       f"{OBLIGATION_LABEL[loc['obligation']]}{' (varies by type)' if loc['obligationByType'] else ''} | "
+                       f"{loc['cardinality']} | {status_badge(f['status'])} |")
     out += ["", "## Contract\n", "```yaml", contract_text(std, fields).rstrip(), "```", ""]
     return "\n".join(out)
 
@@ -357,9 +564,13 @@ def index_page(standards: dict, fields: dict, s: dict) -> str:
         for sid in standards:
             loc = location(f, sid)
             row += (f"<td>{code(loc['physicalName'])}<br><small>{esc(OBLIGATION_LABEL[loc['obligation']])}, "
-                    f"{esc(loc['cardinality'])}</small></td>") if loc else '<td class="absent">–</td>'
+                    f"{esc(loc['cardinality'])}{' · varies by type' if loc['obligationByType'] else ''}</small></td>"
+                    ) if loc else '<td class="absent">–</td>'
         out.append(row + "</tr>")
     out.append("</tbody></table></div>\n")
+    out.append("## Vocabularies\n")
+    out += [f"- [{v['name']}](vocabularies/{vid}.md)" for vid, v in VOCABS.items()]
+    out.append("")
     out.append("## Contracts\n")
     out += [f"- [{st['name']}](standards/{sid}.md): [`{st['contractId']}.odcs.yaml`](contracts/{st['contractId']}.odcs.yaml)"
             for sid, st in standards.items()]
@@ -375,7 +586,15 @@ def widget(name: str, spec: dict, defs: dict, required: bool) -> dict:
     if spec.get("description"):
         w["hint"] = spec["description"]
     t = spec.get("type")
-    if "enum" in spec:
+    if name == "types":           # publication types: pick from the vocabulary
+        w.update(widget="select", multiple=True, min=1, options=type_ids())
+    elif name == "vocabulary":
+        w.update(widget="select", options=list(VOCABS))
+    elif name == "values" and t == "object":   # vocabulary term: source values per standard
+        w.update(widget="object", collapsed=True, fields=[
+            {"label": st["name"], "name": sid, "widget": "list", "required": False,
+             "hint": f"Values that stand for this term in {st['name']}."} for sid, st in CMS_STANDARDS.items()])
+    elif "enum" in spec:
         w.update(widget="select", options=spec["enum"])
     elif t == "boolean":
         w.update(widget="boolean", default=False)
@@ -403,7 +622,13 @@ def schema_widgets(schema: dict, skip=()) -> list[dict]:
             for k, v in schema["properties"].items() if k not in skip]
 
 
+CMS_STANDARDS: dict[str, dict] = {}
+
+
 def cms_config(standards: dict, s: dict) -> dict:
+    CMS_STANDARDS.clear()
+    CMS_STANDARDS.update(standards)
+    vocab_schema = json.loads((SCHEMA / "vocabulary.schema.json").read_text())
     field_schema = json.loads((SCHEMA / "field.schema.json").read_text())
     std_schema = json.loads((SCHEMA / "standard.schema.json").read_text())
     defs = field_schema["$defs"]
@@ -437,6 +662,9 @@ def cms_config(standards: dict, s: dict) -> dict:
             {"name": "standards", "label": "Standards", "label_singular": "Standard", "folder": "standards",
              "extension": "yaml", "format": "yml", "create": True, "identifier_field": "id", "slug": "{{id}}",
              "summary": "{{name}}", "fields": schema_widgets(std_schema)},
+            {"name": "vocabularies", "label": "Vocabularies", "label_singular": "Vocabulary", "folder": "vocabularies",
+             "extension": "yaml", "format": "yml", "create": True, "identifier_field": "id", "slug": "{{id}}",
+             "summary": "{{name}}", "fields": schema_widgets(vocab_schema)},
         ],
     }
 
@@ -470,10 +698,14 @@ def write_outputs(standards: dict, fields: dict):
         (DOCS / "standards" / f"{std['id']}.md").write_text(standard_page(std, fields, s))
     for f in fields.values():
         (DOCS / "fields" / f"{f['id']}.md").write_text(field_page(f, standards, s))
+    (DOCS / "vocabularies").mkdir(exist_ok=True)
+    for vid in VOCABS:
+        (DOCS / "vocabularies" / f"{vid}.md").write_text(
+            "\n".join(vocabulary_table(vid, standards, "#")) + f"\n[Source file]({s['repo_url']}/blob/main/vocabularies/{vid}.yaml)\n")
     (DOCS / "index.md").write_text(index_page(standards, fields, s))
     (DOCS / "admin" / "index.html").write_text(CMS_INDEX)
     (DOCS / "admin" / "config.yml").write_text(
-        "# Generated by tools/build.py from schema/ and standards/. Do not edit.\n" + dump(cms_config(standards, s)))
+        "# Generated by tools/build.py from schema/, standards/ and vocabularies/. Do not edit.\n" + dump(cms_config(standards, s)))
     shutil.copy(ROOT / "assets" / "extra.css", DOCS / "assets" / "extra.css")
     print(f"Wrote {len(standards)} contracts to {CONTRACTS.relative_to(ROOT)}/ "
           f"and {len(fields)} field pages to {DOCS.relative_to(ROOT)}/")

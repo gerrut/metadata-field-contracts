@@ -1,0 +1,42 @@
+id: doi
+name: DOI
+status: draft
+description: Digital Object Identifier of the publication, without resolver prefix (10.xxxx/...).
+logicalType: string
+logicalTypeOptions:
+  pattern: '^10\.\d{4,9}/\S+$'
+obligation: optional
+obligationByType:
+  - types: [article]
+    obligation: recommended
+    note: Most journal articles have a DOI.
+  - types: [dataset]
+    obligation: mandatory
+    note: Datasets are expected to be citable by DOI.
+cardinality: '0..1'
+unique: true
+tags: [identifiers]
+definition: https://www.doi.org/the-identifier/what-is-a-doi/
+examples:
+  - value: 10.1234/example.5678
+standards:
+  nl_didl:
+    physicalName: mods:identifier[@type='doi']
+    physicalType: xpath
+    definition: https://www.loc.gov/standards/mods/userguide/identifier.html
+    examples:
+      - value: '<mods:identifier type="doi">10.1234/example.5678</mods:identifier>'
+  oai_openaire:
+    physicalName: datacite:identifier[@identifierType='DOI'] | datacite:alternateIdentifiers/datacite:alternateIdentifier[@alternateIdentifierType='DOI']
+    physicalType: xpath
+    definition: https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/v4.0.0/field_alternateidentifier.html
+    transform: A resolver prefix (https://doi.org/, doi:) is removed.
+    examples:
+      - value: '<datacite:alternateIdentifiers><datacite:alternateIdentifier alternateIdentifierType="DOI">10.1234/example.5678</datacite:alternateIdentifier></datacite:alternateIdentifiers>'
+  oai_cerif_openaire:
+    physicalName: cerif:DOI
+    physicalType: xpath
+    definition: https://openaire-guidelines-for-cris-managers.readthedocs.io/en/v1.2.0/cerif_xml_publication_entity.html
+    transform: A resolver prefix (https://doi.org/, doi:) is removed.
+    examples:
+      - value: '<cerif:DOI>https://doi.org/10.1234/example.5678</cerif:DOI>'

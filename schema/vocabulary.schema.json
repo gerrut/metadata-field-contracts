@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vocabulary.schema.json",
+  "title": "Vocabulary",
+  "description": "A list of general values, with the values that stand for each in every standard.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "terms"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Id of the list; also its file name."
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable name."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the list is for."
+    },
+    "definition": {
+      "type": "string",
+      "format": "uri",
+      "description": "Link to the source vocabulary."
+    },
+    "terms": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The general values.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "General value, as used in conditions and in the harmonised data."
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable name."
+          },
+          "definition": {
+            "type": "string",
+            "format": "uri",
+            "description": "Link to the definition of the term."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Per standard id: the source values that stand for this term. Leave a standard out if it has no such value."
+          }
+        }
+      }
+    }
+  }
+}
