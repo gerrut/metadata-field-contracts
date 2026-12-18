@@ -10,3 +10,7 @@
 .compare td.absent { color: var(--md-default-fg-color--light); font-style: italic; }
 .compare td.override { background: #fff3cd; color: #000; }
 .legend { font-size: .7rem; color: var(--md-default-fg-color--light); }
+.matrix td.ob-mandatory { background: #d4edda; color: #1e5e2f; font-weight: 600; }
+.matrix td.ob-mandatory-if-applicable { background: #e2f0d9; color: #1e5e2f; }
+.matrix td.ob-recommended { background: #fff3cd; color: #7a5b00; }
+.matrix td.ob-optional { color: var(--md-default-fg-color--light); }

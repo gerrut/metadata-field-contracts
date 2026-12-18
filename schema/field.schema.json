@@ -4,7 +4,14 @@
   "title": "Field template",
   "description": "One general field and where it sits in each metadata standard. Values given at the top are the defaults; a standard block only states what differs.",
   "type": "object",
-  "required": ["id", "name", "status", "description", "logicalType", "obligation"],
+  "required": [
+    "id",
+    "name",
+    "status",
+    "description",
+    "logicalType",
+    "obligation"
+  ],
   "additionalProperties": false,
   "properties": {
     "id": {
@@ -18,7 +25,12 @@
     },
     "status": {
       "type": "string",
-      "enum": ["draft", "proposed", "approved", "deprecated"],
+      "enum": [
+        "draft",
+        "proposed",
+        "approved",
+        "deprecated"
+      ],
       "description": "Review status: draft (being written), proposed (ready for review), approved (reviewed and agreed), deprecated (left out of the contracts)."
     },
     "description": {
@@ -27,7 +39,17 @@
     },
     "logicalType": {
       "type": "string",
-      "enum": ["string", "date", "timestamp", "time", "number", "integer", "boolean", "object", "array"],
+      "enum": [
+        "string",
+        "date",
+        "timestamp",
+        "time",
+        "number",
+        "integer",
+        "boolean",
+        "object",
+        "array"
+      ],
       "description": "ODCS logical type of one value. A repeating field (cardinality 0..n or 1..n) becomes an array of this type in the contract automatically."
     },
     "logicalTypeOptions": {
@@ -35,21 +57,49 @@
       "additionalProperties": false,
       "description": "Optional restrictions on the value (ODCS logicalTypeOptions).",
       "properties": {
-        "format": {"type": "string", "description": "Format, e.g. yyyy-MM-dd for a date, uri or email for a string."},
-        "pattern": {"type": "string", "description": "Regular expression every value must match (strings only)."},
-        "minLength": {"type": "integer", "minimum": 0, "description": "Minimum length (strings only)."},
-        "maxLength": {"type": "integer", "minimum": 0, "description": "Maximum length (strings only)."}
+        "format": {
+          "type": "string",
+          "description": "Format, e.g. yyyy-MM-dd for a date, uri or email for a string."
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regular expression every value must match (strings only)."
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Minimum length (strings only)."
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Maximum length (strings only)."
+        }
       }
     },
-    "obligation": {"$ref": "#/$defs/obligation"},
-    "cardinality": {"$ref": "#/$defs/cardinality"},
+    "vocabulary": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Only for coded values: id of the list in vocabularies/ the values must come from, e.g. publication_types."
+    },
+    "obligation": {
+      "$ref": "#/$defs/obligation"
+    },
+    "obligationByType": {
+      "$ref": "#/$defs/obligationByType"
+    },
+    "cardinality": {
+      "$ref": "#/$defs/cardinality"
+    },
     "unique": {
       "type": "boolean",
       "description": "True if no two records may have the same value."
     },
     "tags": {
       "type": "array",
-      "items": {"type": "string"},
+      "items": {
+        "type": "string"
+      },
       "description": "Free keywords to group fields, e.g. dates, identifiers."
     },
     "definition": {
@@ -57,22 +107,36 @@
       "format": "uri",
       "description": "Link to a general definition of the concept, e.g. a DCMI term."
     },
-    "examples": {"$ref": "#/$defs/examples"},
+    "examples": {
+      "$ref": "#/$defs/examples"
+    },
     "standards": {
       "type": "object",
       "description": "Where the field sits in each metadata standard (keys are ids from standards/). Leave a standard out if it has no such field.",
-      "additionalProperties": {"$ref": "#/$defs/location"}
+      "additionalProperties": {
+        "$ref": "#/$defs/location"
+      }
     }
   },
   "$defs": {
     "obligation": {
       "type": "string",
-      "enum": ["mandatory", "mandatory-if-applicable", "recommended", "optional"],
-      "description": "How strongly a record must contain this field. Only mandatory makes the property required in the contract."
+      "enum": [
+        "mandatory",
+        "mandatory-if-applicable",
+        "recommended",
+        "optional"
+      ],
+      "description": "How strongly a record must contain this field, for all publication types unless obligationByType says otherwise. Only mandatory (for every type) makes the property required in the contract."
     },
     "cardinality": {
       "type": "string",
-      "enum": ["0..1", "1", "0..n", "1..n"],
+      "enum": [
+        "0..1",
+        "1",
+        "0..n",
+        "1..n"
+      ],
       "description": "How many values a record can have."
     },
     "examples": {
@@ -80,17 +144,28 @@
       "description": "One or more examples.",
       "items": {
         "type": "object",
-        "required": ["value"],
+        "required": [
+          "value"
+        ],
         "additionalProperties": false,
         "properties": {
-          "value": {"type": "string", "description": "The example: a value, or an XML snippet for a standard."},
-          "description": {"type": "string", "description": "What the example shows."}
+          "value": {
+            "type": "string",
+            "description": "The example: a value, or an XML snippet for a standard."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the example shows."
+          }
         }
       }
     },
     "location": {
       "type": "object",
-      "required": ["physicalName", "physicalType"],
+      "required": [
+        "physicalName",
+        "physicalType"
+      ],
       "additionalProperties": false,
       "properties": {
         "physicalName": {
@@ -99,11 +174,26 @@
         },
         "physicalType": {
           "type": "string",
-          "enum": ["xpath", "xml-element", "xml-attribute", "json-path"],
+          "enum": [
+            "xpath",
+            "xml-element",
+            "xml-attribute",
+            "json-path"
+          ],
           "description": "What kind of location physicalName is."
         },
-        "obligation": {"$ref": "#/$defs/obligation", "description": "Only if this standard differs from the general obligation."},
-        "cardinality": {"$ref": "#/$defs/cardinality", "description": "Only if this standard differs from the general cardinality."},
+        "obligation": {
+          "$ref": "#/$defs/obligation",
+          "description": "Only if this standard differs: replaces the general obligation for this standard."
+        },
+        "obligationByType": {
+          "$ref": "#/$defs/obligationByType",
+          "description": "Only if this standard differs: replaces the general list of exceptions for this standard."
+        },
+        "cardinality": {
+          "$ref": "#/$defs/cardinality",
+          "description": "Only if this standard differs from the general cardinality."
+        },
         "definition": {
           "type": "string",
           "format": "uri",
@@ -113,8 +203,44 @@
           "type": "string",
           "description": "How the source value becomes the general value (vocabulary mapping, fallback element, ...)."
         },
-        "notes": {"type": "string", "description": "Anything else reviewers or implementers should know."},
-        "examples": {"$ref": "#/$defs/examples"}
+        "notes": {
+          "type": "string",
+          "description": "Anything else reviewers or implementers should know."
+        },
+        "examples": {
+          "$ref": "#/$defs/examples"
+        }
+      }
+    },
+    "obligationByType": {
+      "type": "array",
+      "description": "Exceptions to the obligation for certain publication types (ids from vocabularies/publication_types.yaml).",
+      "items": {
+        "type": "object",
+        "required": [
+          "types",
+          "obligation"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "types": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "The publication types this obligation applies to."
+          },
+          "obligation": {
+            "$ref": "#/$defs/obligation",
+            "description": "Obligation for these publication types."
+          },
+          "note": {
+            "type": "string",
+            "description": "Why, or a link to the rule in the specification."
+          }
+        }
       }
     }
   }

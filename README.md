@@ -17,6 +17,8 @@ and OpenAIRE CRIS Managers 1.2 / CERIF-XML (`oai_cerif_openaire`).
 ```
 fields/<id>.yaml          one general field: shared definition + location per standard   ← edit
 standards/<id>.yaml       one metadata standard: contract header, namespaces, record context ← edit
+vocabularies/<id>.yaml    a list of general values with the source values per standard,
+                          e.g. publication_types                                            ← edit
 schema/                   JSON schemas of the two file types (the lists to choose from live here)
                           + the official ODCS v3.1.0 schema the contracts are checked against
 tools/build.py            validation, contract builder, site and form-editor generator
@@ -33,6 +35,10 @@ description: Date on which the publication was formally issued ...
 logicalType: string                    # string | date | timestamp | time | number | integer | boolean | object | array
 logicalTypeOptions: {pattern: '^\d{4}(-\d{2}(-\d{2})?)?$'}
 obligation: mandatory                  # mandatory | mandatory-if-applicable | recommended | optional
+obligationByType:                      # optional: exceptions for some publication types
+  - types: [article, conferenceObject] #   ids from vocabularies/publication_types.yaml
+    obligation: recommended
+    note: Why, or a link to the rule.
 cardinality: '1'                       # 0..1 | 1 | 0..n | 1..n
 examples:
   - {value: '2026-05', description: Year and month only.}
@@ -41,6 +47,7 @@ standards:
     physicalName: cerif:PublicationDate
     physicalType: xpath                # xpath | xml-element | xml-attribute | json-path
     obligation: optional               # overrides the general value for this standard only
+    obligationByType: [...]            # replaces the general list of exceptions for this standard only
     cardinality: '0..1'
     definition: https://...            # the element in the specification
     transform: ...                     # how the source value becomes the general value
@@ -55,7 +62,9 @@ How a field becomes an ODCS property in the contract of each standard:
 |---|---|
 | `id`, `name`, `description` | `name`, `businessName`, `description` |
 | `logicalType`, `logicalTypeOptions` | the same; with cardinality `0..n`/`1..n` it becomes `logicalType: array` with these as `items` |
-| `obligation` | `required: true` only for `mandatory`; the obligation itself in `customProperties` |
+| `obligation` | `required: true` only when mandatory for every publication type in the standard; the obligation itself in `customProperties` |
+| `obligationByType` | one `quality` rule per obligation (not for optional): `type: custom`, `engine: xpath`, an XPath that is true when the record is fine, with `severity` error (mandatory) or warning (mandatory if applicable, recommended); the exceptions per type in `customProperties.obligationByType` |
+| `vocabulary` | a `quality` rule `metric: invalidValues` with the allowed source values of the standard |
 | `physicalName`, `physicalType` | the same |
 | `transform` | `transformDescription` |
 | `examples` (of the standard, else the general ones) | `examples` |
@@ -63,6 +72,36 @@ How a field becomes an ODCS property in the contract of each standard:
 | `cardinality`, `status`, `notes` | `customProperties` (`cardinality`, `reviewStatus`, `notes`) |
 
 Fields with status `deprecated` are left out of the contracts.
+
+### Obligation per publication type
+
+A field can be mandatory for some publication types only. `obligation` is the default for every type;
+`obligationByType` lists the exceptions. The types are the ids in `vocabularies/publication_types.yaml`, which
+also gives, per standard, the values that stand for each type (`info:eu-repo/semantics/article` in NL-DIDL, COAR
+URIs in the OpenAIRE formats). Where the type is found in a record is the location of the field
+`publication_type`.
+
+A standard inherits the general obligation and exceptions. Giving `obligation` in a standard replaces the default
+for that standard; giving `obligationByType` there replaces the whole list of exceptions. (An empty list
+counts as "not given", so to drop an exception in one standard, list its types with the default obligation.)
+
+In the contract of each standard every exception becomes an executable XPath rule, evaluated on the record
+context of the standard, for example in NL-DIDL:
+
+```yaml
+quality:
+- name: doi_recommended_by_type
+  description: Recommended when the publication type is article. Most journal articles have a DOI.
+  dimension: completeness
+  severity: warning
+  type: custom
+  engine: xpath
+  implementation: not((mods:genre)[normalize-space(.) = 'info:eu-repo/semantics/article'])
+    or boolean((mods:identifier[@type='doi'])[normalize-space(.)])
+```
+
+Types without a value in a standard (such as `dataset` in NL-DIDL) are left out of that standard's rules. Each
+field page shows the result as a table of publication types against standards.
 
 ## How to contribute
 

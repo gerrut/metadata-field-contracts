@@ -43,6 +43,7 @@ body:
         - name / description
         - logicalType / type options
         - obligation
+        - obligation per publication type
         - cardinality
         - location (physicalName / physicalType)
         - transform / notes

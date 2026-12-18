@@ -1,0 +1,38 @@
+id: publication_type
+name: Publication type
+status: draft
+description: >-
+  Kind of publication, as one of the general publication types (vocabularies/publication_types.yaml).
+  Conditions such as "mandatory for articles" in the other fields refer to this field.
+logicalType: string
+vocabulary: publication_types
+obligation: mandatory
+cardinality: '1'
+tags: [descriptive]
+definition: https://vocabularies.coar-repositories.org/resource_types/
+examples:
+  - value: article
+    description: Journal article.
+standards:
+  nl_didl:
+    physicalName: mods:genre
+    physicalType: xpath
+    definition: https://www.loc.gov/standards/mods/userguide/genre.html
+    transform: The info:eu-repo/semantics/ prefix is removed; what remains is the general type.
+    examples:
+      - value: '<mods:genre>info:eu-repo/semantics/article</mods:genre>'
+  oai_openaire:
+    physicalName: oaire:resourceType/@uri
+    physicalType: xpath
+    definition: https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/v4.0.0/field_publicationtype.html
+    transform: The COAR resource type URI is mapped to the general type (several URIs per type).
+    examples:
+      - value: '<oaire:resourceType resourceTypeGeneral="literature" uri="http://purl.org/coar/resource_type/c_6501">journal article</oaire:resourceType>'
+  oai_cerif_openaire:
+    physicalName: "*[local-name() = 'Type'][starts-with(normalize-space(.), 'http://purl.org/coar/resource_type/')]"
+    physicalType: xpath
+    definition: https://openaire-guidelines-for-cris-managers.readthedocs.io/en/v1.2.0/cerif_xml_publication_entity.html
+    transform: The COAR resource type URI is mapped to the general type (several URIs per type).
+    notes: The Type element is in a vocabulary-specific namespace (pubt:Type), hence the local-name() test.
+    examples:
+      - value: '<pubt:Type>http://purl.org/coar/resource_type/c_6501</pubt:Type>'
