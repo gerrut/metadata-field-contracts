@@ -1,0 +1,47 @@
+id: date_issued
+name: Date issued
+status: proposed
+description: >-
+  Date on which the publication was formally issued (published), with the precision the source
+  gives: year, year and month, or full date (W3CDTF, a profile of ISO 8601).
+logicalType: string
+logicalTypeOptions:
+  pattern: '^\d{4}(-\d{2}(-\d{2})?)?$'
+obligation: mandatory
+cardinality: '1'
+tags: [dates]
+definition: https://www.dublincore.org/specifications/dublin-core/dcmi-terms/terms/issued/
+examples:
+  - value: '2026-05-14'
+    description: Full date.
+  - value: '2026-05'
+    description: Year and month only, common in repositories.
+  - value: '2026'
+    description: Year only.
+standards:
+  nl_didl:
+    physicalName: mods:originInfo/mods:dateIssued
+    physicalType: xpath
+    definition: https://www.loc.gov/standards/mods/userguide/origininfo.html#dateissued
+    notes: Dutch repositories give the date with encoding="w3cdtf".
+    examples:
+      - value: '<mods:originInfo><mods:dateIssued encoding="w3cdtf">2026-05</mods:dateIssued></mods:originInfo>'
+  oai_openaire:
+    physicalName: datacite:dates/datacite:date[@dateType='Issued']
+    physicalType: xpath
+    definition: https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/v4.0.0/field_publicationdate.html
+    transform: Falls back to dc:date when there is no datacite:date with dateType="Issued".
+    notes: >-
+      datacite:dates also holds other dates (Accepted, Available for the end of an embargo, ...);
+      only dateType="Issued" is the date issued.
+    examples:
+      - value: '<datacite:dates><datacite:date dateType="Issued">2026-05</datacite:date></datacite:dates>'
+  oai_cerif_openaire:
+    physicalName: cerif:PublicationDate
+    physicalType: xpath
+    obligation: optional
+    cardinality: '0..1'
+    definition: https://openaire-guidelines-for-cris-managers.readthedocs.io/en/v1.2.0/cerif_xml_publication_entity.html
+    notes: Obligation and cardinality to be checked against the CRIS guidelines.
+    examples:
+      - value: '<cerif:PublicationDate>2026-05</cerif:PublicationDate>'

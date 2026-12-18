@@ -1,0 +1,19 @@
+id: oai_openaire
+name: OpenAIRE Guidelines for Literature Repositories 4
+contractId: oai-openaire-publication-v1
+version: 0.1.0
+status: draft
+domain: research-output
+metadataPrefix: oai_openaire
+specification: https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/v4.0.0/
+description: >-
+  DataCite-based application profile of OpenAIRE for literature repositories.
+recordName: publication
+recordContext: oai:metadata/oaire:resource
+namespaces:
+  - {prefix: oai, uri: 'http://www.openarchives.org/OAI/2.0/'}
+  - {prefix: oaire, uri: 'http://namespace.openaire.eu/schema/oaire/'}
+  - {prefix: datacite, uri: 'http://datacite.org/schema/kernel-4'}
+  - {prefix: dc, uri: 'http://purl.org/dc/elements/1.1/'}
+  - {prefix: dcterms, uri: 'http://purl.org/dc/terms/'}
+tags: [oai-pmh, openaire, datacite]

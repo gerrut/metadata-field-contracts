@@ -1,0 +1,35 @@
+id: title
+name: Title
+status: draft
+description: Main title of the publication, without subtitle.
+logicalType: string
+obligation: mandatory
+cardinality: '1'
+tags: [descriptive]
+definition: https://www.dublincore.org/specifications/dublin-core/dcmi-terms/terms/title/
+examples:
+  - value: Harvesting metadata at scale
+standards:
+  nl_didl:
+    physicalName: mods:titleInfo[not(@type)]/mods:title
+    physicalType: xpath
+    definition: https://www.loc.gov/standards/mods/userguide/titleinfo.html
+    notes: Translated and alternative titles have titleInfo/@type and are separate fields.
+    examples:
+      - value: '<mods:titleInfo><mods:title>Harvesting metadata at scale</mods:title></mods:titleInfo>'
+  oai_openaire:
+    physicalName: datacite:titles/datacite:title[not(@titleType)]
+    physicalType: xpath
+    cardinality: '1..n'
+    definition: https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/v4.0.0/field_title.html
+    notes: Subtitles, translated and alternative titles have a titleType and are separate fields.
+    examples:
+      - value: '<datacite:titles><datacite:title xml:lang="en">Harvesting metadata at scale</datacite:title></datacite:titles>'
+  oai_cerif_openaire:
+    physicalName: cerif:Title
+    physicalType: xpath
+    cardinality: '1..n'
+    definition: https://openaire-guidelines-for-cris-managers.readthedocs.io/en/v1.2.0/cerif_xml_publication_entity.html
+    transform: The first cerif:Title is the main title; the others are translations.
+    examples:
+      - value: '<cerif:Title xml:lang="en">Harvesting metadata at scale</cerif:Title>'

@@ -1,0 +1,5 @@
+# Who is asked to review what. Replace the placeholder teams with real GitHub users or teams;
+# with branch protection on main, their approval can be made required.
+# fields/                 @your-org/metadata-reviewers
+# standards/              @your-org/metadata-reviewers
+# schema/ tools/ .github/ @your-org/maintainers

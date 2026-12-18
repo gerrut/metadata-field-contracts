@@ -1,0 +1,6 @@
+{
+  "yaml.schemas": {
+    "./schema/field.schema.json": "fields/*.yaml",
+    "./schema/standard.schema.json": "standards/*.yaml"
+  }
+}

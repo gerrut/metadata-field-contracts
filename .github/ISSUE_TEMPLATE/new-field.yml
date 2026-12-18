@@ -1,0 +1,41 @@
+name: Propose a new field
+description: Suggest a general field and where it is found in each standard.
+title: "[new field] "
+labels: [new-field]
+body:
+  - type: input
+    id: name
+    attributes: {label: Name, placeholder: Date accepted}
+    validations: {required: true}
+  - type: textarea
+    id: description
+    attributes: {label: Description, description: What the field means, independent of any standard.}
+    validations: {required: true}
+  - type: dropdown
+    id: logicalType
+    attributes:
+      label: Logical type
+      options: [string, date, timestamp, time, number, integer, boolean, object, array]
+    validations: {required: true}
+  - type: dropdown
+    id: obligation
+    attributes:
+      label: Obligation
+      options: [mandatory, mandatory-if-applicable, recommended, optional]
+  - type: dropdown
+    id: cardinality
+    attributes:
+      label: Cardinality
+      options: ["0..1", "1", "0..n", "1..n"]
+  - type: textarea
+    id: locations
+    attributes:
+      label: Location per standard
+      description: The XPath (or "not present") in each standard.
+      value: |
+        nl_didl:
+        oai_openaire:
+        oai_cerif_openaire:
+  - type: textarea
+    id: examples
+    attributes: {label: Examples, render: xml}

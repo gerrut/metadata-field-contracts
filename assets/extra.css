@@ -1,0 +1,12 @@
+.status { display: inline-block; padding: 0 .5em; border-radius: .3em; font-size: .8em; font-weight: 600; }
+.status-draft { background: #eceff1; color: #455a64; }
+.status-proposed { background: #fff3cd; color: #7a5b00; }
+.status-approved { background: #d4edda; color: #1e5e2f; }
+.status-deprecated { background: #f8d7da; color: #842029; }
+.compare { overflow-x: auto; }
+.compare table, table.spec { border-collapse: collapse; font-size: .75rem; }
+.compare th, .compare td, table.spec th, table.spec td { border: 1px solid var(--md-default-fg-color--lightest); padding: .4em .6em; vertical-align: top; text-align: left; }
+.compare code { word-break: break-all; }
+.compare td.absent { color: var(--md-default-fg-color--light); font-style: italic; }
+.compare td.override { background: #fff3cd; color: #000; }
+.legend { font-size: .7rem; color: var(--md-default-fg-color--light); }

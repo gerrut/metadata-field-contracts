@@ -1,0 +1,20 @@
+id: nl_didl
+name: NL-DIDL / MODS
+contractId: nl-didl-publication-v1
+version: 0.1.0
+status: draft
+domain: research-output
+metadataPrefix: nl_didl
+specification: https://www.loc.gov/standards/mods/
+description: >-
+  MPEG-21 DIDL container with MODS descriptive metadata, as agreed for Dutch institutional
+  repositories (EduStandaard DIDL-MODS).
+recordName: publication
+recordContext: oai:metadata//mods:mods
+namespaces:
+  - {prefix: oai, uri: 'http://www.openarchives.org/OAI/2.0/'}
+  - {prefix: didl, uri: 'urn:mpeg:mpeg21:2002:02-DIDL-NS'}
+  - {prefix: dii, uri: 'urn:mpeg:mpeg21:2002:01-DII-NS'}
+  - {prefix: mods, uri: 'http://www.loc.gov/mods/v3'}
+  - {prefix: xlink, uri: 'http://www.w3.org/1999/xlink'}
+tags: [oai-pmh, mods, didl]

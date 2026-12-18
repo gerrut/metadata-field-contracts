@@ -1,0 +1,17 @@
+id: oai_cerif_openaire
+name: CERIF-XML, OpenAIRE Guidelines for CRIS Managers 1.2
+contractId: oai-cerif-openaire-publication-v1
+version: 0.1.0
+status: draft
+domain: research-output
+metadataPrefix: oai_cerif_openaire
+specification: https://openaire-guidelines-for-cris-managers.readthedocs.io/en/v1.2.0/
+description: >-
+  CERIF profile of OpenAIRE for current research information systems (CRIS); publications are
+  harvested from the set openaire_cris_publications.
+recordName: publication
+recordContext: oai:metadata/cerif:Publication
+namespaces:
+  - {prefix: oai, uri: 'http://www.openarchives.org/OAI/2.0/'}
+  - {prefix: cerif, uri: 'https://www.openaire.eu/cerif-profile/1.2/'}
+tags: [oai-pmh, openaire, cerif]

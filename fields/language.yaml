@@ -1,0 +1,35 @@
+id: language
+name: Language
+status: draft
+description: Language of the content of the publication, as a two-letter ISO 639-1 code.
+logicalType: string
+logicalTypeOptions:
+  pattern: '^[a-z]{2}$'
+obligation: recommended
+cardinality: '0..n'
+tags: [descriptive]
+definition: https://www.dublincore.org/specifications/dublin-core/dcmi-terms/terms/language/
+examples:
+  - value: en
+  - value: nl
+standards:
+  nl_didl:
+    physicalName: mods:language/mods:languageTerm
+    physicalType: xpath
+    definition: https://www.loc.gov/standards/mods/userguide/language.html
+    examples:
+      - value: '<mods:language><mods:languageTerm authority="rfc3066">en</mods:languageTerm></mods:language>'
+  oai_openaire:
+    physicalName: dc:language
+    physicalType: xpath
+    definition: https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/v4.0.0/field_language.html
+    transform: Lower-cased; ISO 639-2/639-3 codes (eng, dut, nld, ...) are mapped to ISO 639-1.
+    examples:
+      - value: '<dc:language>eng</dc:language>'
+  oai_cerif_openaire:
+    physicalName: cerif:Language
+    physicalType: xpath
+    definition: https://openaire-guidelines-for-cris-managers.readthedocs.io/en/v1.2.0/cerif_xml_publication_entity.html
+    transform: Lower-cased; ISO 639-2/639-3 codes (eng, dut, nld, ...) are mapped to ISO 639-1.
+    examples:
+      - value: '<cerif:Language>eng</cerif:Language>'

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "field.schema.json",
+  "title": "Field template",
+  "description": "One general field and where it sits in each metadata standard. Values given at the top are the defaults; a standard block only states what differs.",
+  "type": "object",
+  "required": ["id", "name", "status", "description", "logicalType", "obligation"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Short technical name in snake_case, e.g. date_issued. Becomes the property name in every contract and the file name (fields/<id>.yaml)."
+    },
+    "name": {
+      "type": "string",
+      "description": "General, human-readable name, e.g. Date issued. Becomes businessName in the contracts."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "proposed", "approved", "deprecated"],
+      "description": "Review status: draft (being written), proposed (ready for review), approved (reviewed and agreed), deprecated (left out of the contracts)."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the field means, independent of any standard."
+    },
+    "logicalType": {
+      "type": "string",
+      "enum": ["string", "date", "timestamp", "time", "number", "integer", "boolean", "object", "array"],
+      "description": "ODCS logical type of one value. A repeating field (cardinality 0..n or 1..n) becomes an array of this type in the contract automatically."
+    },
+    "logicalTypeOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional restrictions on the value (ODCS logicalTypeOptions).",
+      "properties": {
+        "format": {"type": "string", "description": "Format, e.g. yyyy-MM-dd for a date, uri or email for a string."},
+        "pattern": {"type": "string", "description": "Regular expression every value must match (strings only)."},
+        "minLength": {"type": "integer", "minimum": 0, "description": "Minimum length (strings only)."},
+        "maxLength": {"type": "integer", "minimum": 0, "description": "Maximum length (strings only)."}
+      }
+    },
+    "obligation": {"$ref": "#/$defs/obligation"},
+    "cardinality": {"$ref": "#/$defs/cardinality"},
+    "unique": {
+      "type": "boolean",
+      "description": "True if no two records may have the same value."
+    },
+    "tags": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Free keywords to group fields, e.g. dates, identifiers."
+    },
+    "definition": {
+      "type": "string",
+      "format": "uri",
+      "description": "Link to a general definition of the concept, e.g. a DCMI term."
+    },
+    "examples": {"$ref": "#/$defs/examples"},
+    "standards": {
+      "type": "object",
+      "description": "Where the field sits in each metadata standard (keys are ids from standards/). Leave a standard out if it has no such field.",
+      "additionalProperties": {"$ref": "#/$defs/location"}
+    }
+  },
+  "$defs": {
+    "obligation": {
+      "type": "string",
+      "enum": ["mandatory", "mandatory-if-applicable", "recommended", "optional"],
+      "description": "How strongly a record must contain this field. Only mandatory makes the property required in the contract."
+    },
+    "cardinality": {
+      "type": "string",
+      "enum": ["0..1", "1", "0..n", "1..n"],
+      "description": "How many values a record can have."
+    },
+    "examples": {
+      "type": "array",
+      "description": "One or more examples.",
+      "items": {
+        "type": "object",
+        "required": ["value"],
+        "additionalProperties": false,
+        "properties": {
+          "value": {"type": "string", "description": "The example: a value, or an XML snippet for a standard."},
+          "description": {"type": "string", "description": "What the example shows."}
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": ["physicalName", "physicalType"],
+      "additionalProperties": false,
+      "properties": {
+        "physicalName": {
+          "type": "string",
+          "description": "Where the value is in a record of this standard, e.g. an XPath relative to the record context of the standard."
+        },
+        "physicalType": {
+          "type": "string",
+          "enum": ["xpath", "xml-element", "xml-attribute", "json-path"],
+          "description": "What kind of location physicalName is."
+        },
+        "obligation": {"$ref": "#/$defs/obligation", "description": "Only if this standard differs from the general obligation."},
+        "cardinality": {"$ref": "#/$defs/cardinality", "description": "Only if this standard differs from the general cardinality."},
+        "definition": {
+          "type": "string",
+          "format": "uri",
+          "description": "Link to this element in the specification of the standard."
+        },
+        "transform": {
+          "type": "string",
+          "description": "How the source value becomes the general value (vocabulary mapping, fallback element, ...)."
+        },
+        "notes": {"type": "string", "description": "Anything else reviewers or implementers should know."},
+        "examples": {"$ref": "#/$defs/examples"}
+      }
+    }
+  }
+}

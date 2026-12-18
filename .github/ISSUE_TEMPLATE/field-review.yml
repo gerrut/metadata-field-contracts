@@ -1,0 +1,55 @@
+name: Review a field
+description: Approve, question or propose a change to one field.
+title: "[field] review"
+labels: [review]
+body:
+  - type: markdown
+    attributes:
+      value: Opened from a field page? The field id is already filled in. Keep one issue per field.
+  - type: input
+    id: field
+    attributes:
+      label: Field id
+      description: As in the file name, e.g. date_issued.
+      placeholder: date_issued
+    validations:
+      required: true
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: Your review
+      options:
+        - Approve as it is
+        - Change requested
+        - Question
+    validations:
+      required: true
+  - type: dropdown
+    id: standard
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - General definition
+        - nl_didl (NL-DIDL / MODS)
+        - oai_openaire (OpenAIRE Literature Repositories 4)
+        - oai_cerif_openaire (OpenAIRE CRIS Managers 1.2)
+  - type: dropdown
+    id: attribute
+    attributes:
+      label: Which attributes?
+      multiple: true
+      options:
+        - name / description
+        - logicalType / type options
+        - obligation
+        - cardinality
+        - location (physicalName / physicalType)
+        - transform / notes
+        - examples
+        - other
+  - type: textarea
+    id: comment
+    attributes:
+      label: Comment or proposed change
+      description: For a change, give the new value. Links to the specification help.

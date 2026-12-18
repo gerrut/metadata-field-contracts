@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "standard.schema.json",
+  "title": "Metadata standard",
+  "description": "One metadata standard; one ODCS data contract is built for each.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "contractId",
+    "version",
+    "status",
+    "recordName",
+    "recordContext"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Short id used as key under standards: in the field files, e.g. the OAI-PMH metadataPrefix."
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable name of the standard."
+    },
+    "contractId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "id of the generated contract; also its file name (contracts/<contractId>.odcs.yaml)."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Version of the generated contract (semantic versioning)."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "draft",
+        "active",
+        "deprecated",
+        "retired"
+      ],
+      "description": "ODCS status of the generated contract."
+    },
+    "domain": {
+      "type": "string",
+      "description": "Domain the contract belongs to."
+    },
+    "metadataPrefix": {
+      "type": "string",
+      "description": "OAI-PMH metadataPrefix of the format."
+    },
+    "specification": {
+      "type": "string",
+      "format": "uri",
+      "description": "Link to the specification of the standard."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the standard is and who uses it."
+    },
+    "recordName": {
+      "type": "string",
+      "description": "Name of the schema object in the contract, e.g. publication."
+    },
+    "recordContext": {
+      "type": "string",
+      "description": "XPath (from oai:record) to the element all physicalNames of this standard are relative to."
+    },
+    "namespaces": {
+      "type": "array",
+      "description": "XML namespace prefixes used in the XPaths.",
+      "items": {
+        "type": "object",
+        "required": [
+          "prefix",
+          "uri"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "description": "Prefix, e.g. mods."
+          },
+          "uri": {
+            "type": "string",
+            "description": "Namespace URI."
+          }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Tags of the generated contract."
+    }
+  }
+}
